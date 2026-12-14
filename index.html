@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Rockrollers</title>
+    <style>
+      :root { --ink: #1b2a41; --gold: #ffc94a; --cream: #fff6dc; }
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #3d8bf0; overscroll-behavior: none; }
+      body { font-family: 'Trebuchet MS', 'Segoe UI', system-ui, sans-serif; color: var(--ink); -webkit-user-select: none; user-select: none; }
+      canvas { display: block; width: 100vw; height: 100vh; height: 100dvh; touch-action: none; }
+      [hidden] { display: none !important; }
+      button {
+        font: 800 16px 'Trebuchet MS', 'Segoe UI', system-ui, sans-serif; color: var(--ink); background: var(--gold);
+        border: 3px solid var(--ink); border-radius: 12px; padding: 8px 14px; cursor: pointer; box-shadow: 0 4px 0 var(--ink);
+      }
+      button:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
+      button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+      button.big { font-size: 28px; padding: 14px 44px; border-radius: 16px; }
+      #loading { position: fixed; inset: 0; display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 20px; padding: 24px; text-align: center; }
+      #buttons { position: fixed; top: 12px; right: 12px; display: flex; gap: 8px; }
+      #buttons button { font-size: 14px; padding: 6px 10px; }
+      .overlay { position: fixed; inset: 0; display: grid; place-items: center; padding: 16px; box-sizing: border-box; }
+      #title { background: rgba(27, 42, 65, 0.35); }
+      #title .stack { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+      #title img { width: min(620px, 88vw); max-height: 58vh; object-fit: contain; filter: drop-shadow(0 8px 0 rgba(27, 42, 65, 0.35)); }
+      #title p { margin: 0; color: #fff; font-weight: 800; font-size: clamp(15px, 2.6vw, 20px); text-align: center; text-shadow: 0 2px 0 var(--ink), 0 0 6px var(--ink); }
+      .panel {
+        background: var(--cream); border: 4px solid var(--ink); border-radius: 20px; box-shadow: 0 8px 0 rgba(27, 42, 65, 0.6);
+        padding: 18px 26px 22px; width: min(360px, 92vw); box-sizing: border-box; text-align: center;
+      }
+      .panel h2 { margin: 0 0 6px; font-size: 22px; }
+      #results { pointer-events: none; align-items: end; padding-bottom: 4vh; }
+      #results .panel { pointer-events: auto; }
+      #results-total { font-size: 54px; font-weight: 800; line-height: 1; margin: 4px 0 2px; }
+      #results-newbest { display: inline-block; background: #e0563a; color: #fff; font-weight: 800; border: 3px solid var(--ink); border-radius: 10px; padding: 2px 12px; margin: 6px 0 2px; transform: rotate(-3deg); }
+      dl { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; margin: 12px 0 16px; font-size: 16px; }
+      dt { text-align: left; } dd { margin: 0; text-align: right; font-weight: 800; font-variant-numeric: tabular-nums; }
+      #pause-menu { background: rgba(27, 42, 65, 0.45); }
+      #pause-menu label { display: flex; justify-content: space-between; align-items: center; font-weight: 700; padding: 7px 0; cursor: pointer; }
+      #pause-menu input { width: 22px; height: 22px; accent-color: var(--ink); }
+      #pause-menu button { margin-top: 12px; }
+      @media (max-height: 520px) {
+        .panel { padding: 10px 20px 14px; } #results-total { font-size: 38px; } dl { margin: 6px 0 10px; font-size: 14px; gap: 2px 16px; }
+        button.big { font-size: 22px; padding: 8px 32px; }
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="game"></canvas>
+    <div id="loading">Loading…</div>
+
+    <div id="buttons" hidden>
+      <button id="mute" title="Sound (M)">Sound on</button>
+      <button id="pause" title="Pause (Esc)">Pause</button>
+      <button id="retry" title="Retry (R)">Retry</button>
+    </div>
+
+    <div id="title" class="overlay">
+      <div class="stack">
+        <img src="art/title.png" alt="Rockrollers" />
+        <p>One shove. One mountain. Drag back, let go, and flatten everything on the way down.</p>
+        <button id="play" class="big">Play</button>
+      </div>
+    </div>
+
+    <div id="pause-menu" class="overlay" hidden>
+      <div class="panel">
+        <h2>Paused</h2>
+        <label>Sound <input type="checkbox" id="opt-sound" /></label>
+        <label>Screen shake <input type="checkbox" id="opt-shake" /></label>
+        <label>Flashes <input type="checkbox" id="opt-flash" /></label>
+        <button id="resume" class="big">Resume</button>
+      </div>
+    </div>
+
+    <div id="results" class="overlay" hidden>
+      <div class="panel">
+        <h2 id="results-outcome"></h2>
+        <div id="results-total">0</div>
+        <div id="results-newbest" hidden>New best!</div>
+        <dl>
+          <dt>Destruction</dt><dd id="results-base">0</dd>
+          <dt>Combo bonus</dt><dd id="results-combo">0</dd>
+          <dt>Boss bonus</dt><dd id="results-boss">0</dd>
+          <dt>Objects destroyed</dt><dd id="results-count">0</dd>
+          <dt>Best score</dt><dd id="results-best">0</dd>
+        </dl>
+        <button id="results-retry" class="big">Retry</button>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
